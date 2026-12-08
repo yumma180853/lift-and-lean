@@ -6,6 +6,7 @@
  */
 
 export interface ConsentPageParams {
+  personalPairing?: boolean;
   clientId?: string;
   redirectUri?: string;
   codeChallenge?: string;
@@ -38,11 +39,12 @@ export function renderConsentPage(params: ConsentPageParams): string {
         ${hidden('state', params.state)}
         ${hidden('scope', params.scope)}
         ${hidden('resource', params.resource)}
-        <label for="email">メールアドレス</label>
+        ${params.personalPairing ? `<label for="password">Lift &amp; Leanの接続コード</label>
+        <input id="password" name="password" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required>` : `<label for="email">メールアドレス</label>
         <input id="email" name="email" type="email" autocomplete="email" required>
         <label for="password">パスワード</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">
-        <button type="submit">ログインして連携を許可する</button>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">`}
+        <button type="submit">連携を許可する</button>
       </form>` : '';
 
   return `<!doctype html>
@@ -74,7 +76,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
 <body>
   <div class="card">
     <h1>LIFT &amp; LEAN</h1>
-    <p class="lead">あなたの Lift &amp; Lean アカウントを ChatGPT に連携します。アプリと同じアカウントでログインしてください。</p>
+    <p class="lead">${params.personalPairing ? 'スマホのLift &amp; Leanで「使い方・例文 → 接続コードを表示」を開き、コードをここに入力してください。' : 'あなたの Lift &amp; Lean アカウントを ChatGPT に連携します。アプリと同じアカウントでログインしてください。'}</p>
     ${errorBlock}
     <ul>
       ${scopes.includes('log:write') ? '<li>食事・体重・筋トレを<strong>記録する</strong>（同日の体重は上書き）</li>' : ''}
@@ -86,7 +88,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
     </ul>
     ${form}
     <p class="note">
-      パスワードを入力するのはこの画面だけです。ChatGPT の会話には残りません。<br>
+      ${params.personalPairing ? '接続コードは10分間、1回だけ有効です。' : 'パスワードを入力するのはこの画面だけです。ChatGPT の会話には残りません。'}<br>
       読み出した記録は ChatGPT に送信されます。会話の保存・利用は ChatGPT 側の設定に従います。<br>
       連携をやめるときは ChatGPT 側で接続を削除してください。解除通知を受けると連携用トークンを無効にします。
       アプリのログインには影響しません。<a href="/privacy" target="_blank" rel="noopener noreferrer">プライバシーポリシー</a>

@@ -1,8 +1,5 @@
-import express from "express";
-import path from "path";
 import OpenAI from "openai";
 import webpush from "web-push";
-import dotenv from "dotenv";
 import { kv } from "@vercel/kv";
 import {
   buildMatsuyaIntentInstructions,
@@ -12,9 +9,10 @@ import {
   type MatsuyaBeefYakinikuIntent,
 } from "./meal-estimate-helpers.js";
 
-dotenv.config();
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+let openai: OpenAI | undefined;
+function aiClient(): OpenAI {
+  return openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
 
 // 外部検索が必要かキーワードで判定（直近5件の履歴も含めてチェック）
 function shouldUseWebSearch(message: string, history: any[]): boolean {
@@ -278,7 +276,7 @@ ${matsuyaInstructions}
   const searchInput = [{ role: 'user' as const, content: [{ type: 'input_text' as const, text: `検索キーワード：${searchQueryHint}` }] }];
   let response;
   try {
-    response = await openai.responses.create({
+    response = await aiClient().responses.create({
       model: ESTIMATE_MEAL_SEARCH_MODEL,
       tools: [{ type: 'web_search' }],
       instructions,
@@ -286,7 +284,7 @@ ${matsuyaInstructions}
     });
   } catch (e: any) {
     console.warn(`estimateMealViaWebSearch: ${ESTIMATE_MEAL_SEARCH_MODEL} failed (${e?.message}), falling back to ${ESTIMATE_MEAL_SEARCH_FALLBACK_MODEL}`);
-    response = await openai.responses.create({
+    response = await aiClient().responses.create({
       model: ESTIMATE_MEAL_SEARCH_FALLBACK_MODEL,
       tools: [{ type: 'web_search_preview' }],
       instructions,
@@ -413,7 +411,7 @@ C. AIの推測 → 「〜に見えます」「〜かもしれません」と必�
   currentContent.push({ type: 'input_text', text: message || '画像を送りました。' });
   inputMessages.push({ role: 'user', content: currentContent });
 
-  const response = await openai.responses.create({
+  const response = await aiClient().responses.create({
     model: 'gpt-4o-mini',
     tools: [{ type: 'web_search_preview' }],
     instructions,
@@ -453,6 +451,15 @@ export default async function handler(req: any, res: any) {
     return handleMcp(req, res);
   }
 
+  if (reminderPaths.has(req.url.split('?')[0])) return handleReminderRequest(req, res, kv);
+  if (req.method !== 'POST') return res.status(405).json({error:'Method not allowed'});
+  return handleAiRequest(req, res);
+}
+
+export const reminderPaths = new Set(['/api/wp-public-key','/api/save-weight-date','/api/save-subscription','/api/delete-subscription','/api/send-test-notification','/api/cron-morning-reminder']);
+export async function handleReminderRequest(req: any, res: any, store: {
+  get(key:string): Promise<unknown>; set(key:string, value:string): Promise<unknown>; del(key:string): Promise<unknown>;
+}) {
   // VAPIDキー取得（GET）
   if (req.url.includes("wp-public-key")) {
     const pubKey = process.env.VAPID_PUBLIC_KEY;
@@ -477,19 +484,19 @@ export default async function handler(req: any, res: any) {
     const privKey = process.env.VAPID_PRIVATE_KEY;
     if (!pubKey || !privKey) return res.status(503).json({ error: "VAPID keys not configured" });
     try {
-      const raw = await kv.get<string>("push:subscription");
+      const raw = await store.get("push:subscription");
       if (!raw) {
         console.log("cron-morning-reminder: no subscription saved, skipping");
         return res.json({ skipped: true, reason: "no subscription" });
       }
       // 今日すでに体重を記録済みなら通知しない（数値は保存しない・日付のみ確認）
       const todayJST = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const lastRecorded = await kv.get<string>("weight:last-recorded-date");
+      const lastRecorded = await store.get("weight:last-recorded-date");
       if (lastRecorded === todayJST) {
         console.log("cron-morning-reminder: weight already recorded today, skipping");
         return res.json({ skipped: true, reason: "already recorded" });
       }
-      const subscription = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const subscription = typeof raw === "string" ? JSON.parse(raw) : raw as webpush.PushSubscription;
       webpush.setVapidDetails("mailto:admin@lift-lean.app", pubKey, privKey);
       await webpush.sendNotification(
         subscription,
@@ -512,7 +519,7 @@ export default async function handler(req: any, res: any) {
     const { date } = req.body;
     if (!date || typeof date !== 'string') return res.status(400).json({ error: "date required" });
     try {
-      await kv.set("weight:last-recorded-date", date);
+      await store.set("weight:last-recorded-date", date);
       return res.json({ success: true });
     } catch (e: any) {
       console.error("save-weight-date error:", e);
@@ -525,7 +532,7 @@ export default async function handler(req: any, res: any) {
     const { subscription } = req.body;
     if (!subscription) return res.status(400).json({ error: "subscription required" });
     try {
-      await kv.set("push:subscription", JSON.stringify(subscription));
+      await store.set("push:subscription", JSON.stringify(subscription));
       return res.json({ success: true });
     } catch (e: any) {
       console.error("save-subscription error:", e);
@@ -536,7 +543,7 @@ export default async function handler(req: any, res: any) {
   // Push subscription 削除（通知OFF時）
   if (req.url.includes("delete-subscription")) {
     try {
-      await kv.del("push:subscription");
+      await store.del("push:subscription");
       return res.json({ success: true });
     } catch (e: any) {
       console.error("delete-subscription error:", e);
@@ -562,6 +569,10 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  return res.status(404).json({error:'Not found'});
+}
+
+export async function handleAiRequest(req: any, res: any) {
   // 料理名からPFC目安を推定するエンドポイント（テキストのみ・目安）
   // 精度重視のためこのエンドポイントのみ高精度モデルを使用（他機能のモデルは変更しない）
   const ESTIMATE_MEAL_MODEL = "gpt-4o";
@@ -627,7 +638,7 @@ ${buildMatsuyaIntentInstructions(matsuyaIntent)}
 必ず以下のJSON形式で返してください：
 {"name":"整えた料理名","baseAmount":"1杯","calories":数値,"protein":数値,"fat":数値,"carbs":数値,"confidence":"high|medium|low","note":"短い説明","servingOptions":[{"label":"少なめ 0.7杯","multiplier":0.7},{"label":"普通 1杯","multiplier":1}],"matchedVariant":"該当時のみ指定された区分","calculationMethod":"exact_product_row|combined_components"}`;
 
-      const completion = await openai.chat.completions.create({
+      const completion = await aiClient().chat.completions.create({
         model: ESTIMATE_MEAL_MODEL,
         response_format: { type: "json_object" },
         max_tokens: 400,
@@ -749,7 +760,7 @@ calories: 550〜700 / protein: 12〜20g / fat: 15〜30g / carbs: 65〜90g
 
       content.push({ type: "text", text: analysisPrompt });
 
-      const completion = await openai.chat.completions.create({
+      const completion = await aiClient().chat.completions.create({
         model: "gpt-4o",
         response_format: { type: "json_object" },
         max_tokens: isSingle ? 300 : 800,
@@ -1020,7 +1031,7 @@ ${mealSummary}
         });
       }
 
-      const completion = await openai.chat.completions.create({
+      const completion = await aiClient().chat.completions.create({
         model: "gpt-4o-mini",
         response_format: { type: "json_object" },
         max_tokens: 500,
@@ -1105,7 +1116,7 @@ ${struggles ? `続かなくなりがちな理由: ${String(struggles).slice(0, 1
       const suggestMessages = [{ role: "user" as const, content: suggestPrompt }];
       let completion;
       try {
-        completion = await openai.chat.completions.create({
+        completion = await aiClient().chat.completions.create({
           model: SUGGEST_GOALS_MODEL,
           response_format: { type: "json_object" },
           // GPT-5.6系はmax_tokens非対応。reasoningトークンも出力枠を消費するため余裕を持たせる
@@ -1114,7 +1125,7 @@ ${struggles ? `続かなくなりがちな理由: ${String(struggles).slice(0, 1
         });
       } catch (e: any) {
         console.warn(`suggest-goals: ${SUGGEST_GOALS_MODEL} failed (${e?.message}), falling back to ${SUGGEST_GOALS_FALLBACK_MODEL}`);
-        completion = await openai.chat.completions.create({
+        completion = await aiClient().chat.completions.create({
           model: SUGGEST_GOALS_FALLBACK_MODEL,
           response_format: { type: "json_object" },
           max_tokens: 500,

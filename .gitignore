@@ -14,3 +14,7 @@ node_modules
 # Supabase CLI のローカル状態
 supabase/.branches
 supabase/.temp
+
+.wrangler/
+dist-personal/
+.dev.vars*

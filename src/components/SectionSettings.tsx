@@ -1,3 +1,4 @@
+import { personalEdition } from '../personalEdition';
 import React, { useState } from 'react';
 import { Settings, Bell, BellOff, Sparkles, X, RefreshCw, Download, MessageCircle, ChevronRight } from 'lucide-react';
 import { UserGoals } from '../types';
@@ -259,7 +260,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
       </div>
 
       {/* クラウド同期（移行の第2工程） */}
-      <CloudSync account={account} dataMode={dataMode} onAccountChanged={onAccountChanged} />
+      {personalEdition ? <a href="/chatgpt" className="ll-card block p-4">ChatGPTの接続設定</a> : <CloudSync account={account} dataMode={dataMode} onAccountChanged={onAccountChanged} />}
 
       <a href="/chatgpt" className="ll-card p-5 flex items-center gap-3 hover:border-lime-400/30 transition-colors">
         <MessageCircle size={22} className="text-lime-400 shrink-0" />

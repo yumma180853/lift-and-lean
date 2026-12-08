@@ -124,6 +124,7 @@ function consentContentPolicy(redirectUri?: string): string {
  * 「トークンの確かめ方」と「サービスの作り方」だけを入れ替える。
  */
 export interface McpAppDeps {
+  personalPairing?: boolean;
   createService?: (session: McpSession) => LiftAndLeanService;
   /** 保管庫と本人確認。テストではAppwrite/KVに繋がずに差し替える */
   oauth?: OAuthDeps;
@@ -288,6 +289,7 @@ export function createMcpApp(deps: McpAppDeps = {}) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.send(renderConsentPage({
+      personalPairing: deps.personalPairing,
       clientId: params.client_id,
       redirectUri: params.redirect_uri,
       codeChallenge: params.code_challenge,
@@ -325,6 +327,7 @@ export function createMcpApp(deps: McpAppDeps = {}) {
       const { status, body: payload } = toErrorResponse(error);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.status(status).send(renderConsentPage({
+        personalPairing: deps.personalPairing,
         clientId: body.client_id,
         redirectUri: body.redirect_uri,
         codeChallenge: body.code_challenge,
