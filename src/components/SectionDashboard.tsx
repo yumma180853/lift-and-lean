@@ -10,7 +10,7 @@ import {
   Zap, 
   Activity 
 } from 'lucide-react';
-import { personalChatGPTUrl } from './ChatGPTSetup';
+import { personalChatGPTUrl } from '../personalChatGPT';
 import { Workout, Meal, UserGoals, WeightRecord, StreakData } from '../types';
 
 type PFCStatus =
