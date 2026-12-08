@@ -102,6 +102,7 @@ export const getRecentWorkoutsInput = {
 };
 
 export const getProgressInput = {
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('集計の最終日（日本時間、既定は今日）。先週など過去の期間にも指定できる。').optional(),
   days: z.number().int().min(1).max(365).describe('さかのぼる日数（既定30）').optional(),
 };
 
@@ -230,18 +231,25 @@ export async function getRecentWorkouts(ctx: ToolContext, args: any): Promise<To
 
 export async function getProgress(ctx: ToolContext, args: any): Promise<ToolResult> {
   const days = args?.days ?? 30;
-  const points = await ctx.service.getProgress(ctx.userId, days);
+  const points = await ctx.service.getProgress(ctx.userId, days, args?.endDate);
 
   const weighed = points.filter(point => point.weight !== null);
-  const withMeals = points.filter(point => point.calories > 0);
+  const withMeals = points.filter(point => point.mealCount > 0);
   const first = weighed[0];
   const last = weighed[weighed.length - 1];
-  const averageCalories = withMeals.length === 0
-    ? null
-    : round(withMeals.reduce((sum, point) => sum + point.calories, 0) / withMeals.length);
-
-  const lines = [`直近${days}日の推移`];
-  if (first && last) {
+  const average = (field: 'calories' | 'protein' | 'fat' | 'carbs') => withMeals.length
+    ? round(withMeals.reduce((total, point) => total + point[field], 0) / withMeals.length)
+    : null;
+  const averageCalories = average('calories');
+  const protein = average('protein');
+  const fat = average('fat');
+  const carbs = average('carbs');
+  const workoutDays = points.filter(point => point.workoutSets > 0).length;
+  const totalSets = points.reduce((total, point) => total + point.workoutSets, 0);
+  const lines = [`${points[0].date}〜${points[points.length - 1].date}（${days}日間）`];
+  if (weighed.length === 1) {
+    lines.push(`体重：${first.date} ${first.weight}kg（測定1日）`);
+  } else if (first && last) {
     const diff = round(last.weight! - first.weight!);
     const direction = diff === 0 ? '横ばい' : diff > 0 ? `+${diff}kg` : `${diff}kg`;
     lines.push(`体重：${first.date} ${first.weight}kg → ${last.date} ${last.weight}kg（${direction}）`);
@@ -250,8 +258,9 @@ export async function getProgress(ctx: ToolContext, args: any): Promise<ToolResu
   }
   lines.push(averageCalories === null
     ? '食事：記録がありません'
-    : `食事：記録のあった${withMeals.length}日で平均 ${averageCalories}kcal`);
+    : `食事：記録のあった${withMeals.length}日で平均 ${averageCalories}kcal / P${protein}g F${fat}g C${carbs}g`);
 
+  lines.push(`筋トレ：記録${workoutDays}日、合計${totalSets}セット`);
   return {
     text: lines.join('\n'),
     data: {
@@ -259,6 +268,10 @@ export async function getProgress(ctx: ToolContext, args: any): Promise<ToolResu
       weight: first && last
         ? { from: { date: first.date, weight: first.weight }, to: { date: last.date, weight: last.weight }, changeKg: round(last.weight! - first.weight!) }
         : null,
+      measuredDays: weighed.length,
+      workoutDays,
+      totalSets,
+      averageMacros: withMeals.length ? { protein, fat, carbs } : null,
       averageCalories,
       daysWithMeals: withMeals.length,
       points,
@@ -336,7 +349,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: 'get_progress',
     title: '推移を見る',
-    description: '直近の体重の変化と、食事を記録した日の平均カロリーを返す。',
+    description: '指定期間の体重推移、食事記録日の平均カロリー・PFC、筋トレ日数とセット数を返す。期間比較では各期間の最終日と日数を指定して2回呼ぶ。未記録日は摂取量ゼロとみなさない。',
     inputShape: getProgressInput,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: getProgress,

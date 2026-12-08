@@ -15,7 +15,7 @@ import type { ToolContext, ToolResult } from './tools.js';
 export const MCP_SERVER_INFO = {
   name: 'lift-and-lean',
   title: 'Lift & Lean',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const;
 
 /** 利用者1人分の文脈。アクセストークンから解決した値だけを渡す */
@@ -49,6 +49,7 @@ export function buildMcpServer(makeContext: () => ToolContext, grantedScopes: re
     instructions:
       'Lift & Lean は本人の食事・体重・筋トレを記録するアプリです。'
       + '記録の追加は log_ で始まる道具、状況の確認は get_ で始まる道具を使ってください。'
+      + '期間の比較にはget_progressを各期間について呼び、記録日数と平均を一緒に示してください。'
       + '日付は日本時間で扱われ、省略すると今日になります。'
       + '同じ内容を続けて送り直す必要がある場合は、同じ clientRequestId を付けてください。',
   });

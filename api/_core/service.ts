@@ -83,6 +83,11 @@ export interface DaySummary {
 }
 
 export interface ProgressPoint {
+  mealCount: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  workoutSets: number;
   date: string;
   weight: number | null;
   calories: number;
@@ -433,7 +438,7 @@ export class LiftAndLeanService {
     const workoutOrigin = options.channel === 'chatgpt' ? 'chatgpt' : 'app';
 
     // 日単位の行は upsert（1日1件）。種目・セットは追記
-    const workoutResult = await this.repository.putOwnedRows('workouts', userId, [{
+    await this.repository.putOwnedRows('workouts', userId, [{
       rowId: workoutRowId,
       data: { userId, clientRequestId, date, origin: workoutOrigin, needsReview: false },
     }], 'upsert');
@@ -462,15 +467,15 @@ export class LiftAndLeanService {
       });
     });
 
-    if (exerciseRows.length > 0) await this.repository.putOwnedRows('workout_exercises', userId, exerciseRows, 'create');
-    if (setRows.length > 0) await this.repository.putOwnedRows('workout_sets', userId, setRows, 'create');
+    const exercises = await this.repository.putOwnedRows('workout_exercises', userId, exerciseRows, 'create');
+    const sets = await this.repository.putOwnedRows('workout_sets', userId, setRows, 'create');
 
-    await this.audit(userId, 'workout.create', workoutRowId, `${date} 種目${exerciseRows.length}`);
+    await this.audit(userId, 'workout.create', workoutRowId, `${date} 種目${exercises.created} セット${sets.created}`);
     return {
       rowId: workoutRowId,
-      duplicated: workoutResult.existed > 0,
-      exercises: exerciseRows.length,
-      sets: setRows.length,
+      duplicated: exercises.created === 0 && sets.created === 0 && exercises.existed > 0,
+      exercises: exercises.created,
+      sets: sets.created,
     };
   }
 
@@ -666,7 +671,7 @@ export class LiftAndLeanService {
       this.listMeals(userId, target),
       this.getGoals(userId),
       this.getWorkout(userId, target),
-      this.repository.listRows('weights', userId, { equals: { userId }, orderDesc: 'date', limit: 1 }),
+      this.repository.listRows('weights', userId, { equals: { userId, date: target }, limit: 1 }),
     ]);
 
     const totals = meals.reduce<DaySummary['totals']>((acc, meal) => ({
@@ -689,35 +694,39 @@ export class LiftAndLeanService {
     };
   }
 
-  async getProgress(userId: string, days = 30): Promise<ProgressPoint[]> {
+  async getProgress(userId: string, days = 30, endDate?: string): Promise<ProgressPoint[]> {
     const span = Math.min(Math.max(Math.trunc(num(days)) || 30, 1), 365);
-    const end = this.today();
-    const start = shiftDate(end, -(span - 1));
-
-    const [weights, meals] = await Promise.all([
-      this.repository.listRows('weights', userId, {
-        equals: { userId }, between: { column: 'date', from: start, to: end }, orderAsc: 'date', limit: MAX_LIST_LIMIT,
-      }),
-      this.repository.listRows('meals', userId, {
-        equals: { userId }, between: { column: 'date', from: start, to: end }, limit: MAX_LIST_LIMIT,
-      }),
+    const end = resolveReadDate(endDate, this.today());
+    const start = shiftDate(end, 1 - span);
+    const range = { equals: { userId }, between: { column: 'date', from: start, to: end } };
+    const [weights, meals, workouts] = await Promise.all([
+      this.repository.listAllRows('weights', userId, range),
+      this.repository.listAllRows('meals', userId, range),
+      this.repository.listAllRows('workouts', userId, range),
     ]);
 
-    const weightByDate = new Map<string, number>();
-    for (const row of weights) weightByDate.set(row.date, num(row.weight));
-    const caloriesByDate = new Map<string, number>();
-    for (const row of meals) caloriesByDate.set(row.date, (caloriesByDate.get(row.date) ?? 0) + num(row.calories));
-
-    const points: ProgressPoint[] = [];
-    for (let i = 0; i < span; i++) {
-      const date = shiftDate(start, i);
-      points.push({
-        date,
-        weight: weightByDate.has(date) ? weightByDate.get(date)! : null,
-        calories: caloriesByDate.get(date) ?? 0,
-      });
+    const points = new Map<string, ProgressPoint>();
+    for (let day = 0; day < span; day++) {
+      const date = shiftDate(start, day);
+      points.set(date, { date, weight: null, mealCount: 0, calories: 0, protein: 0, fat: 0, carbs: 0, workoutSets: 0 });
     }
-    return points;
+    for (const row of weights) points.get(row.date)!.weight = num(row.weight);
+    for (const meal of meals) {
+      const point = points.get(meal.date)!;
+      point.mealCount++;
+      for (const field of ['calories', 'protein', 'fat', 'carbs'] as const) point[field] += num(meal[field]);
+    }
+
+    // A workout header can outlive its last exercise. Count days with recorded sets.
+    const dates = new Map(workouts.map(row => [row.$id, row.date]));
+    for (let offset = 0; offset < workouts.length; offset += 50) {
+      const ids = workouts.slice(offset, offset + 50).map(row => row.$id);
+      const sets = await this.repository.listAllRows('workout_sets', userId, {
+        equals: { userId }, anyOf: { column: 'workoutId', values: ids },
+      });
+      for (const set of sets) points.get(dates.get(set.workoutId))!.workoutSets++;
+    }
+    return [...points.values()];
   }
 
   // -------------------------------------------------------------- 移行

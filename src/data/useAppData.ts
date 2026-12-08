@@ -485,6 +485,32 @@ export function useAppData(): UseAppData {
     };
   }, [drain]);
 
+  // チャピで記録してアプリに戻った時点で、クラウドの控えを更新する。
+  useEffect(() => {
+    if (!account?.emailVerified || mode !== 'cloud' || status.refreshing) return;
+    let active = true;
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine ||
+          pendingRef.current.length || failedRef.current.length || drainingRef.current) return;
+      const baseBefore = baseRef.current;
+      const generation = loads.current.begin();
+      const stillCurrent = () => active && loads.current.isCurrent(generation) &&
+        userIdRef.current === account.userId && baseRef.current === baseBefore &&
+        !pendingRef.current.length && !failedRef.current.length;
+      try {
+        const [info, fresh] = await Promise.all([authApi.me(), cloudStore.load()]);
+        if (info?.userId === account.userId && stillCurrent()) applyFresh(fresh);
+      } catch (error) {
+        if (stillCurrent()) setStatus(loadFailed(true, messageOf(error)));
+      }
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [account, mode, status.refreshing, applyFresh]);
+
   /**
    * 他のタブが送信待ちや控えを書き換えたら、こちらもそれに合わせる。
    *

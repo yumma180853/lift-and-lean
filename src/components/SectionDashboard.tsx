@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { 
-  Dumbbell, 
+  Dumbbell,
+  MessageCircle,
   Utensils, 
   TrendingUp, 
   Flame, 
@@ -9,6 +10,7 @@ import {
   Zap, 
   Activity 
 } from 'lucide-react';
+import { personalChatGPTUrl } from './ChatGPTSetup';
 import { Workout, Meal, UserGoals, WeightRecord, StreakData } from '../types';
 
 type PFCStatus =
@@ -208,7 +210,6 @@ export function SectionDashboard({
       {/* HEADER WELCOME */}
       <div className="ll-card-hero p-4 flex justify-between items-center">
         <div className="min-w-0">
-          <span className="ll-label text-zinc-500 block">WELCOME BACK</span>
           <h1 className="text-lg font-black text-white italic uppercase tracking-wide mt-0.5">
             LIFT & LEAN
           </h1>
@@ -218,6 +219,13 @@ export function SectionDashboard({
           <span className="ll-label text-zinc-500 block text-[8px]">WEIGHT</span>
           <span className="ll-num text-xl text-lime-400 whitespace-nowrap leading-tight block mt-0.5">{currentWeight ?? '–'}<span className="text-[10px] text-zinc-500 font-medium ml-0.5">kg</span></span>
         </button>
+      </div>
+
+      <div className="ll-card flex flex-wrap items-center justify-between gap-2 p-3">
+        <a href={personalChatGPTUrl} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-lime-400 px-4 text-sm font-bold text-zinc-950">
+          <MessageCircle size={18} />チャピで記録・分析
+        </a>
+        <a href="/chatgpt" className="inline-flex min-h-11 items-center px-2 text-xs text-zinc-300 underline">使い方・例文</a>
       </div>
 
       {/* STREAK */}

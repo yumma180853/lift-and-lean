@@ -711,7 +711,14 @@ test('今日の状態・最近の筋トレ・推移を読める', async () => {
     assert.match(textOf(workouts), /ベンチプレス 60kg×10/);
 
     const progress = await client.callTool({ name: 'get_progress', arguments: { days: 7 } });
-    assert.equal((progress.structuredContent as any).averageCalories, 700);
+    const week = progress.structuredContent as Record<string, unknown>;
+    assert.equal(week.averageCalories, 700);
+    assert.deepEqual(week.averageMacros, { protein: 40, fat: 20, carbs: 80 });
+    assert.equal(week.totalSets, 1);
+    const previous = await client.callTool({ name: 'get_progress', arguments: { days: 7, endDate: '2026-08-12' } });
+    const priorWeek = previous.structuredContent as Record<string, unknown>;
+    assert.equal(priorWeek.daysWithMeals, 0);
+    assert.equal(priorWeek.workoutDays, 0);
     await close();
   } finally {
     await server.close();

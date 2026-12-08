@@ -276,3 +276,25 @@ test('ChatGPT経由では31日より前に遡って記録できない', async ()
   const { ctx } = setup();
   await assert.rejects(() => logMeal(ctx, mealArgs({ date: '2026-06-01' })), (e: any) => e.status === 400);
 });
+
+test('先週の分析は記録日のPFC・実セット数を使い、今週のデータを混ぜない', async () => {
+  const { ctx } = setup();
+  const endDate = '2026-08-12';
+  await logMeal(ctx, mealArgs({ date: endDate }));
+  await logMeal(ctx, mealArgs({ date: '2026-08-11', calories: 0, protein: 0, fat: 0, carbs: 0 }));
+  await logMeal(ctx, mealArgs({ date: TODAY }));
+  await logWeight(ctx, { date: TODAY, weight: 71 });
+  const workout = { date: endDate, clientRequestId: 'bench-1', exercises: [{ name: 'ベンチ', sets: [{ weight: 60, reps: 8 }] }] };
+  await logWorkout(ctx, workout);
+  const retry = await logWorkout(ctx, workout);
+  assert.equal(retry.data.alreadyRecorded, true);
+  assert.equal(retry.data.sets, 0);
+  const result = await getProgress(ctx, { endDate, days: 7 });
+  assert.equal(result.data.daysWithMeals, 2);
+  assert.equal(result.data.averageCalories, 160);
+  assert.deepEqual(result.data.averageMacros, { protein: 30, fat: 2.5, carbs: 1 });
+  assert.equal(result.data.workoutDays, 1);
+  assert.equal(result.data.totalSets, 1);
+  assert.equal(result.data.measuredDays, 0);
+  assert.equal((await getTodaySummary(ctx, { date: endDate })).data.weight, null);
+});
