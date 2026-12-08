@@ -45,7 +45,7 @@ const PWA_SESSIONS: Record<string, { userId: string; emailVerified: boolean }> =
 const MCP_RESOURCE = canonicalResource(mcpResourceUrl());
 
 /** テスト用のサーバーを立てる。Appwriteとの境目だけ差し替える */
-async function startServer(options: { vercelResponseHelpers?: boolean } = {}) {
+async function startServer(options: { vercelResponseHelpers?: boolean; personalPairing?: boolean } = {}) {
   const repository = new MemoryRepository();
   const services = new Map<string, InstanceType<typeof LiftAndLeanService>>();
 
@@ -72,6 +72,7 @@ async function startServer(options: { vercelResponseHelpers?: boolean } = {}) {
   };
 
   const app = createMcpApp({
+    personalPairing: options.personalPairing,
     oauth: {
       store: store as any,
       tokens,
@@ -254,6 +255,35 @@ test('tools/list で6つの道具が見つかり、注記が付いている', as
 
     const readOnly = tools.filter(t => (t.annotations as any)?.readOnlyHint).map(t => t.name).sort();
     assert.deepEqual(readOnly, ['get_progress', 'get_recent_workouts', 'get_today_summary']);
+    await close();
+  } finally {
+    await server.close();
+  }
+});
+
+test('個人版では筋トレだけを公開し、期間集計にも筋トレの値だけを返す', async () => {
+  const server = await startServer({ personalPairing: true });
+  try {
+    const { client, close } = await connectAs(server, 'alice');
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map(t => t.name).sort(), ['get_recent_workouts', 'get_workout_progress', 'log_workout']);
+    assert.doesNotMatch(client.getInstructions() ?? '', /食事|体重|栄養/);
+    const unavailable = await client.callTool({ name: 'get_progress', arguments: {} });
+    assert.equal(unavailable.isError, true);
+    const logged = await client.callTool({
+      name: 'log_workout', arguments: {
+        exercises: [{ name: 'ベンチプレス', sets: [{ reps: 8, weight: 60 }, { reps: 8, weight: 60 }] }],
+      },
+    });
+    assert.ok(!logged.isError);
+    const progress = await client.callTool({ name: 'get_workout_progress', arguments: { days: 1, endDate: TODAY } });
+    assert.deepEqual(progress.structuredContent, {
+      days: 1, workoutDays: 1, totalSets: 2, points: [{ date: TODAY, workoutSets: 2 }],
+    });
+    const query = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, code_challenge: pkce().challenge });
+    const consent = await (await fetch(server.baseUrl + '/oauth/consent?' + query)).text();
+    assert.match(consent, /筋トレの履歴/);
+    assert.doesNotMatch(consent, /食事|体重|栄養/);
     await close();
   } finally {
     await server.close();

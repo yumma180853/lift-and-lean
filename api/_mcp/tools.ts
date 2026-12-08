@@ -98,7 +98,7 @@ export const getTodaySummaryInput = {
 };
 
 export const getRecentWorkoutsInput = {
-  limit: z.number().int().min(1).max(20).describe('さかのぼる日数分の件数（既定5）').optional(),
+  limit: z.number().int().min(1).max(20).describe('取得する直近の筋トレ記録の件数（既定5）').optional(),
 };
 
 export const getProgressInput = {
@@ -279,6 +279,17 @@ export async function getProgress(ctx: ToolContext, args: any): Promise<ToolResu
   };
 }
 
+async function getWorkoutProgress(ctx: ToolContext, args: { days?: number; endDate?: string }): Promise<ToolResult> {
+  const days = args.days ?? 30;
+  const points = await ctx.service.getWorkoutProgress(ctx.userId, days, args.endDate);
+  const workoutDays = points.filter(point => point.workoutSets > 0).length;
+  const totalSets = points.reduce((sum, point) => sum + point.workoutSets, 0);
+  return {
+    text: `${points[0].date}〜${points[points.length - 1].date}の筋トレは${workoutDays}日、合計${totalSets}セットです。`,
+    data: { days, workoutDays, totalSets, points },
+  };
+}
+
 // ---------------------------------------------------------------- 一覧
 
 export interface ToolDefinition {
@@ -353,5 +364,18 @@ export const TOOLS: ToolDefinition[] = [
     inputShape: getProgressInput,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: getProgress,
+  },
+];
+
+/** 個人版で公開する道具。従来版に道具が増えても、自動ではこちらに追加されない。 */
+export const WORKOUT_TOOLS: ToolDefinition[] = [
+  ...TOOLS.filter(tool => tool.name === 'log_workout' || tool.name === 'get_recent_workouts'),
+  {
+    name: 'get_workout_progress',
+    title: '期間ごとの筋トレを振り返る',
+    description: '指定期間の筋トレ日数、合計セット数、日ごとのセット数を返す。期間比較には各期間の最終日と日数を指定して2回呼ぶ。',
+    inputShape: getProgressInput,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: getWorkoutProgress,
   },
 ];

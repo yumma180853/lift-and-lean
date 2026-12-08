@@ -1,3 +1,4 @@
+import { personalEdition } from '../personalEdition';
 import React, { useState } from 'react';
 import { Plus, Calendar, Dumbbell, ArrowLeft, Trash2, Award } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -120,7 +121,7 @@ function ExerciseCard({ exercise, workoutId, previousSet, addSet, deleteExercise
               <Trash2 size={13} />
             </button>
           </div>
-          {exercise.sets.length > 0 && (
+          {!personalEdition && exercise.sets.length > 0 && (
             <span className="inline-flex items-center whitespace-nowrap mt-1.5 text-[11px] bg-lime-400/10 border border-lime-400/20 text-lime-400 px-2 py-0.5 rounded-md font-mono font-bold">
               🔥 推定 {estimatedCalories}kcal
             </span>
@@ -175,9 +176,9 @@ export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setActiveTab('dashboard')} className="p-1.5 hover:bg-zinc-900 rounded-lg text-zinc-400 hover:text-white transition-colors flex items-center gap-1 text-xs font-bold" >
-            <ArrowLeft size={16} /> 戻る
+            <ArrowLeft size={16} /> {personalEdition ? '履歴・日付' : '戻る'}
           </button>
-          <h2 className="text-xl font-bold text-white">TRAINING LOG</h2>
+          <h2 className="text-xl font-bold text-white">{personalEdition ? '筋トレ記録' : 'TRAINING LOG'}</h2>
         </div>
         {!currentWorkout && (
           <button type="button" onClick={addWorkout} className="bg-lime-400 text-black px-4 py-2 rounded-full font-bold text-xs flex items-center gap-1 shadow-lg shadow-lime-400/20" >
@@ -218,7 +219,7 @@ export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise
             }, 0);
             return (
               <div className="ll-card-hero px-5 py-4">
-                <span className="ll-label text-zinc-500 text-[9px]">TODAY'S TOTAL — 積み上げ</span>
+                <span className="ll-label text-zinc-500 text-[9px]">{personalEdition ? 'この日の合計' : "TODAY'S TOTAL — 積み上げ"}</span>
                 <div className="flex items-end justify-between gap-3 mt-2 flex-wrap">
                   <div className="min-w-0">
                     <div className="ll-num text-3xl text-white leading-none">{totalVol.toLocaleString()}<span className="text-xs text-zinc-500 font-medium ml-1">kg</span></div>
@@ -226,7 +227,7 @@ export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-xs font-mono text-zinc-400">{totalSets} セット</div>
-                    <div className="text-xs font-mono font-bold text-lime-400 mt-0.5">🔥 消費目安 {totalKcal}kcal</div>
+                    {!personalEdition && <div className="text-xs font-mono font-bold text-lime-400 mt-0.5">🔥 消費目安 {totalKcal}kcal</div>}
                   </div>
                 </div>
               </div>

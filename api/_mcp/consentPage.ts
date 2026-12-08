@@ -31,6 +31,13 @@ export function renderConsentPage(params: ConsentPageParams): string {
     ? `<p class="error">${escape(params.error)}</p>`
     : '';
 
+  const writePermission = params.personalPairing
+    ? '筋トレの種目・重量・回数・セット数を<strong>記録する</strong>'
+    : '食事・体重・筋トレを<strong>記録する</strong>（同日の体重は上書き）';
+  const readPermission = params.personalPairing
+    ? '筋トレの履歴と期間ごとの集計を<strong>読む</strong>'
+    : '食事の合計・目標・体重・筋トレの記録を<strong>読む</strong>';
+
   const form = canSubmit ? `
       <form method="post" action="/oauth/consent" autocomplete="on">
         ${hidden('client_id', params.clientId)}
@@ -79,8 +86,8 @@ export function renderConsentPage(params: ConsentPageParams): string {
     <p class="lead">${params.personalPairing ? 'スマホのLift &amp; Leanで「使い方・例文 → 接続コードを表示」を開き、コードをここに入力してください。' : 'あなたの Lift &amp; Lean アカウントを ChatGPT に連携します。アプリと同じアカウントでログインしてください。'}</p>
     ${errorBlock}
     <ul>
-      ${scopes.includes('log:write') ? '<li>食事・体重・筋トレを<strong>記録する</strong>（同日の体重は上書き）</li>' : ''}
-      ${scopes.includes('data:read') ? '<li>食事の合計・目標・体重・筋トレの記録を<strong>読む</strong></li>' : ''}
+      ${scopes.includes('log:write') ? `<li>${writePermission}</li>` : ''}
+      ${scopes.includes('data:read') ? `<li>${readPermission}</li>` : ''}
     </ul>
     <ul class="deny">
       <li>記録の削除・目標の変更はできません</li>

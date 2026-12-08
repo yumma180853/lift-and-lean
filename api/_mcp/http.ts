@@ -283,7 +283,7 @@ export function createMcpApp(deps: McpAppDeps = {}) {
       validateConsent(params);
       res.setHeader('Content-Security-Policy', consentContentPolicy(params.redirect_uri));
     } catch (error) {
-      res.status(400).send(renderConsentPage({ error: toErrorResponse(error).body.error }));
+      res.status(400).send(renderConsentPage({ personalPairing: deps.personalPairing, error: toErrorResponse(error).body.error }));
       return;
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -369,7 +369,7 @@ export function createMcpApp(deps: McpAppDeps = {}) {
     const server = buildMcpServer(() => {
       if (!session) throw new AppError('unauthenticated', 401, 'ログインが必要です。');
       return { service: makeService(session), userId: session.userId };
-    }, auth?.scopes ?? []);
+    }, auth?.scopes ?? [], deps.personalPairing);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined, // ステートレス
       enableJsonResponse: true,

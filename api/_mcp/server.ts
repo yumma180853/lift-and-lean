@@ -9,7 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AppError } from '../_core/errors.js';
 import { LiftAndLeanService } from '../_core/service.js';
 import { AppwriteRepository } from '../_appwrite/repository.js';
-import { TOOLS } from './tools.js';
+import { TOOLS, WORKOUT_TOOLS } from './tools.js';
 import type { ToolContext, ToolResult } from './tools.js';
 
 export const MCP_SERVER_INFO = {
@@ -43,18 +43,20 @@ function toToolError(error: unknown): { content: { type: 'text'; text: string }[
   return { content: [{ type: 'text', text: message }], isError: true };
 }
 
-export function buildMcpServer(makeContext: () => ToolContext, grantedScopes: readonly string[]): McpServer {
+export function buildMcpServer(makeContext: () => ToolContext, grantedScopes: readonly string[], workoutOnly = false): McpServer {
   const server = new McpServer(MCP_SERVER_INFO, {
     capabilities: { tools: {} },
     instructions:
-      'Lift & Lean は本人の食事・体重・筋トレを記録するアプリです。'
-      + '記録の追加は log_ で始まる道具、状況の確認は get_ で始まる道具を使ってください。'
-      + '期間の比較にはget_progressを各期間について呼び、記録日数と平均を一緒に示してください。'
+      (workoutOnly
+        ? 'Lift & Lean は本人の筋トレ記録です。記録には log_workout、前回の種目・重量・回数には get_recent_workouts を使ってください。今週と先週を比べるときは get_workout_progress を各期間について呼んでください。'
+        : 'Lift & Lean は本人の食事・体重・筋トレを記録するアプリです。'
+        + '記録の追加は log_ で始まる道具、状況の確認は get_ で始まる道具を使ってください。'
+        + '期間の比較にはget_progressを各期間について呼び、記録日数と平均を一緒に示してください。')
       + '日付は日本時間で扱われ、省略すると今日になります。'
       + '同じ内容を続けて送り直す必要がある場合は、同じ clientRequestId を付けてください。',
   });
 
-  for (const tool of TOOLS) {
+  for (const tool of (workoutOnly ? WORKOUT_TOOLS : TOOLS)) {
     const requiredScope = tool.annotations.readOnlyHint ? 'data:read' : 'log:write';
     server.registerTool(
       tool.name,

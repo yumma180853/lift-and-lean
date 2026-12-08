@@ -107,6 +107,16 @@ const num = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+function progressPeriod(userId: string, days: number, endDate: string | undefined, today: string) {
+  const span = Math.min(Math.max(Math.trunc(num(days)) || 30, 1), 365);
+  const to = resolveReadDate(endDate, today);
+  const from = shiftDate(to, 1 - span);
+  return {
+    dates: Array.from({ length: span }, (_, i) => shiftDate(from, i)),
+    filter: { equals: { userId }, between: { column: 'date', from, to } },
+  };
+}
+
 /** undefined の項目はDBへ送らない（列を空文字で潰さないため） */
 const compact = (data: Record<string, unknown>): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -694,22 +704,36 @@ export class LiftAndLeanService {
     };
   }
 
-  async getProgress(userId: string, days = 30, endDate?: string): Promise<ProgressPoint[]> {
-    const span = Math.min(Math.max(Math.trunc(num(days)) || 30, 1), 365);
-    const end = resolveReadDate(endDate, this.today());
-    const start = shiftDate(end, 1 - span);
-    const range = { equals: { userId }, between: { column: 'date', from: start, to: end } };
-    const [weights, meals, workouts] = await Promise.all([
-      this.repository.listAllRows('weights', userId, range),
-      this.repository.listAllRows('meals', userId, range),
-      this.repository.listAllRows('workouts', userId, range),
-    ]);
+  private async workoutProgressPoints(userId: string, period: ReturnType<typeof progressPeriod>) {
+    const workouts = await this.repository.listAllRows('workouts', userId, period.filter);
+    const points = new Map(period.dates.map(date => [date, { date, workoutSets: 0 }]));
 
-    const points = new Map<string, ProgressPoint>();
-    for (let day = 0; day < span; day++) {
-      const date = shiftDate(start, day);
-      points.set(date, { date, weight: null, mealCount: 0, calories: 0, protein: 0, fat: 0, carbs: 0, workoutSets: 0 });
+    // A workout header can outlive its last exercise. Count days with recorded sets.
+    const workoutDates = new Map(workouts.map(row => [row.$id, row.date]));
+    for (let offset = 0; offset < workouts.length; offset += 50) {
+      const ids = workouts.slice(offset, offset + 50).map(row => row.$id);
+      const sets = await this.repository.listAllRows('workout_sets', userId, {
+        equals: { userId }, anyOf: { column: 'workoutId', values: ids },
+      });
+      for (const set of sets) points.get(workoutDates.get(set.workoutId))!.workoutSets++;
     }
+    return [...points.values()];
+  }
+
+  getWorkoutProgress(userId: string, days = 30, endDate?: string) {
+    return this.workoutProgressPoints(userId, progressPeriod(userId, days, endDate, this.today()));
+  }
+
+  async getProgress(userId: string, days = 30, endDate?: string): Promise<ProgressPoint[]> {
+    const period = progressPeriod(userId, days, endDate, this.today());
+    const [weights, meals, workoutPoints] = await Promise.all([
+      this.repository.listAllRows('weights', userId, period.filter),
+      this.repository.listAllRows('meals', userId, period.filter),
+      this.workoutProgressPoints(userId, period),
+    ]);
+    const points = new Map<string, ProgressPoint>(workoutPoints.map(point => [point.date, {
+      ...point, weight: null, mealCount: 0, calories: 0, protein: 0, fat: 0, carbs: 0,
+    }]));
     for (const row of weights) points.get(row.date)!.weight = num(row.weight);
     for (const meal of meals) {
       const point = points.get(meal.date)!;
@@ -717,15 +741,6 @@ export class LiftAndLeanService {
       for (const field of ['calories', 'protein', 'fat', 'carbs'] as const) point[field] += num(meal[field]);
     }
 
-    // A workout header can outlive its last exercise. Count days with recorded sets.
-    const dates = new Map(workouts.map(row => [row.$id, row.date]));
-    for (let offset = 0; offset < workouts.length; offset += 50) {
-      const ids = workouts.slice(offset, offset + 50).map(row => row.$id);
-      const sets = await this.repository.listAllRows('workout_sets', userId, {
-        equals: { userId }, anyOf: { column: 'workoutId', values: ids },
-      });
-      for (const set of sets) points.get(dates.get(set.workoutId))!.workoutSets++;
-    }
     return [...points.values()];
   }
 
