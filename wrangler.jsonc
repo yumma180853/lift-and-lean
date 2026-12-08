@@ -4,7 +4,7 @@
   "compatibility_date": "2026-08-18",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "./dist-personal", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
-  "d1_databases": [{ "binding": "DB", "database_name": "lift-and-lean-personal", "migrations_dir": "cloudflare/migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "lift-and-lean-personal", "database_id": "d6915aa7-7504-4cff-84d9-295d2513d5e8", "migrations_dir": "cloudflare/migrations" }],
   "vars": { "APP_PUBLIC_URL": "https://lift-and-lean.vercel.app" },
   "triggers": { "crons": ["17 19 * * *", "0 22 * * *"] }
 }

@@ -9,6 +9,42 @@
   },
   "rewrites": [
     {
+      "source": "/api/mcp",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/api/mcp"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/.well-known/oauth-authorization-server"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/.well-known/oauth-protected-resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/api/mcp",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/.well-known/oauth-protected-resource/api/mcp"
+    },
+    {
+      "source": "/oauth/consent",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/oauth/consent"
+    },
+    {
+      "source": "/authorize",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/authorize"
+    },
+    {
+      "source": "/token",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/token"
+    },
+    {
+      "source": "/register",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/register"
+    },
+    {
+      "source": "/revoke",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/revoke"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/server.ts"
     },
@@ -18,22 +54,6 @@
     },
     {
       "source": "/oauth/(.*)",
-      "destination": "/api/server.ts"
-    },
-    {
-      "source": "/authorize",
-      "destination": "/api/server.ts"
-    },
-    {
-      "source": "/token",
-      "destination": "/api/server.ts"
-    },
-    {
-      "source": "/register",
-      "destination": "/api/server.ts"
-    },
-    {
-      "source": "/revoke",
       "destination": "/api/server.ts"
     },
     {
@@ -49,6 +69,18 @@
     {
       "path": "/api/cron-morning-reminder",
       "schedule": "0 22 * * *"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/",
+      "permanent": false
+    },
+    {
+      "source": "/chatgpt",
+      "destination": "https://lift-and-lean-personal.yumatsuru0514.workers.dev/chatgpt",
+      "permanent": false
     }
   ]
 }
