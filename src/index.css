@@ -14,6 +14,17 @@
   --ll-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Keep the iOS status-bar inset opaque, including while scrolling. */
+#root::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: #000;
+  z-index: 100;
+  pointer-events: none;
+}
+
 body {
   font-family: 'Inter', system-ui, sans-serif;
 }

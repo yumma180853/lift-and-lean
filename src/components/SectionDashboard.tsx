@@ -223,7 +223,7 @@ export function SectionDashboard({
 
       <div className="ll-card flex flex-wrap items-center justify-between gap-2 p-3">
         <a href={personalChatGPTUrl} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-lime-400 px-4 text-sm font-bold text-zinc-950">
-          <MessageCircle size={18} />チャピで記録・分析
+          <MessageCircle size={18} />ChatGPTで記録・分析
         </a>
         <a href="/chatgpt" className="inline-flex min-h-11 items-center px-2 text-xs text-zinc-300 underline">使い方・例文</a>
       </div>

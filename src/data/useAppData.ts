@@ -485,7 +485,7 @@ export function useAppData(): UseAppData {
     };
   }, [drain]);
 
-  // チャピで記録してアプリに戻った時点で、クラウドの控えを更新する。
+  // ChatGPTで記録してアプリに戻った時点で、クラウドの控えを更新する。
   useEffect(() => {
     if (!account?.emailVerified || mode !== 'cloud' || status.refreshing) return;
     let active = true;

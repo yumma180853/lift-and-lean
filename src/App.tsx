@@ -311,12 +311,12 @@ export default function App() {
     <div className="min-h-dvh bg-black text-zinc-100 font-sans selection:bg-lime-400 selection:text-black">
       <div className="max-w-md mx-auto min-h-dvh flex flex-col relative px-5 bg-[#0a0a0a]" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
         {store.state === 'loading' && store.mode === 'cloud' && (
-          <div className="fixed inset-x-0 top-0 z-[60] bg-zinc-900/95 border-b border-zinc-800 px-5 py-2 text-center text-[11px] font-bold text-zinc-400">
+          <div className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-[60] bg-zinc-900/95 border-b border-zinc-800 px-5 py-2 text-center text-[11px] font-bold text-zinc-400">
             クラウドから読み込んでいます…
           </div>
         )}
         {store.state === 'ready' && store.stale && (
-          <div className="fixed inset-x-0 top-0 z-[60] bg-amber-500/15 border-b border-amber-500/30 px-5 py-2 text-center text-[11px] font-bold text-amber-300">
+          <div className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-[60] bg-amber-500/15 border-b border-amber-500/30 px-5 py-2 text-center text-[11px] font-bold text-amber-300">
             最新のデータを取得できていません（表示は前回の内容）
             <button type="button" onClick={() => void store.reload()} className="ml-2 underline">再試行</button>
           </div>

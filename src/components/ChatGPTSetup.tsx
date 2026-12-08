@@ -14,7 +14,7 @@ export function ChatGPTSetup() {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('コピーしました。チャピに貼り付けて、自分の内容に書き換えてください。');
+      setNotice('コピーしました。ChatGPTに貼り付けて、自分の内容に書き換えてください。');
     } catch {
       setNotice('例文を長押ししてコピーしてください。');
     }
@@ -25,12 +25,12 @@ export function ChatGPTSetup() {
       <div className="mx-auto max-w-lg space-y-6 pb-10">
         <a href="/" className="inline-flex items-center gap-2 text-sm text-zinc-400"><ArrowLeft size={16} /> ホーム</a>
         <header className="space-y-3">
-          <h1 className="flex items-center gap-2 text-2xl font-black"><MessageCircle className="text-lime-400" />チャピで記録・分析</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-black"><MessageCircle className="text-lime-400" />ChatGPTで記録・分析</h1>
           <p className="text-sm leading-6 text-zinc-300">ChatGPTで「Lift &amp; Lean」を選ぶと、食事・体重・筋トレを会話から記録できます。</p>
           <a href={personalChatGPTUrl} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime-400 font-bold text-zinc-950">ChatGPTでLift &amp; Leanを開く <ArrowUpRight size={17} /></a>
         </header>
         <section className="ll-card space-y-3 p-4">
-          <h2 className="font-bold">チャピに送る例文</h2>
+          <h2 className="font-bold">ChatGPTに送る例文</h2>
           {examples.map(([label, text]) => (
             <button key={label} type="button" onClick={() => void copy(text)} aria-label={label + 'の例文をコピー'} className="ll-inset block w-full p-3 text-left">
               <span className="flex justify-between text-xs font-bold text-lime-400">{label}<span className="text-zinc-400">コピー</span></span>
