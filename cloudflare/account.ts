@@ -3,6 +3,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { AuthError } from '../api/_core/errors';
 import type { AuthorizationCodeRecord, AuthorizationCodeStore, RecordStore } from '../api/_mcp/store';
 import { AUTH_CODE_TTL_SECONDS } from '../api/_mcp/store';
+import { canonicalResource, mcpResourceUrl } from '../api/_mcp/oauth';
 
 export const personalOwner = {userId:'personal-v1', name:'自分', emailVerified:true};
 const keyHash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -43,6 +44,30 @@ export function personalAccount(db: D1Database) {
   }
   return {
     tokens, store, link, resolveUser, sessionSeconds,
+    async hasActiveChatGPTGrant(): Promise<boolean> {
+      // A grant row outlives its last refresh token. Revocation removes the grant
+      // but can leave token rows, so neither kind of row suffices on its own.
+      const now = Date.now();
+      const row = await db.prepare(`
+        SELECT 1 FROM private_state AS grant_row
+        WHERE grant_row.expires > unixepoch()
+          AND json_extract(grant_row.value, '$.userId') = ?1
+          AND json_extract(grant_row.value, '$.resource') = ?2
+          AND json_type(grant_row.value, '$.currentRefreshHash') = 'text'
+          AND json_extract(grant_row.value, '$.createdAt') > ?3
+          AND EXISTS (
+            SELECT 1 FROM private_state AS token_row
+            WHERE token_row.expires > unixepoch()
+              AND json_extract(token_row.value, '$.grantId') = json_extract(grant_row.value, '$.grantId')
+              AND json_extract(token_row.value, '$.userId') = ?1
+              AND json_extract(token_row.value, '$.resource') = ?2
+              AND json_extract(token_row.value, '$.expiresAt') > ?4
+              AND json_extract(token_row.value, '$.used') IS NOT 1
+          )
+        LIMIT 1
+      `).bind(personalOwner.userId, canonicalResource(mcpResourceUrl()), now - sessionSeconds * 1000, now).first();
+      return row !== null;
+    },
     deleteSession: (secret: string) => tokens.del('session:' + secret),
     async newChatGPTCode() {
       const code = newSecret();

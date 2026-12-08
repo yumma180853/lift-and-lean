@@ -10,7 +10,7 @@ import {
   Zap, 
   Activity 
 } from 'lucide-react';
-import { personalChatGPTUrl } from '../personalChatGPT';
+import { useChatGPTLaunch } from '../useChatGPTLaunch';
 import { personalEdition } from '../personalEdition';
 import { Workout, Meal, UserGoals, WeightRecord, StreakData } from '../types';
 
@@ -104,6 +104,7 @@ export function SectionDashboard({
   meals,
   streakData,
 }: SectionDashboardProps) {
+  const chatGPTHref = useChatGPTLaunch();
 
   // 昨日と今日の連動から筋肉の状況を直感的なワードで算出
   const muscleStatuses = useMemo(() => {
@@ -236,7 +237,7 @@ export function SectionDashboard({
       </div>
 
       <div className="ll-card flex flex-wrap items-center justify-between gap-2 p-3">
-        <a href={personalChatGPTUrl} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-lime-400 px-4 text-sm font-bold text-zinc-950">
+        <a href={chatGPTHref} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-lime-400 px-4 text-sm font-bold text-zinc-950">
           <MessageCircle size={18} />ChatGPTで記録・分析
         </a>
         <a href="/chatgpt" className="inline-flex min-h-11 items-center px-2 text-xs text-zinc-300 underline">使い方・例文</a>
@@ -343,7 +344,7 @@ export function SectionDashboard({
             : <h4 className="font-bold text-white text-sm mt-0.5">今日のトレーニング未記録</h4>
           }
         </div>
-        <button type="button" onClick={() => setActiveTab('workout')} className="shrink-0 whitespace-nowrap bg-lime-400 text-black font-black px-4 py-2.5 rounded-xl text-xs uppercase italic tracking-wider leading-none active:scale-95 transition-all border-none ll-glow">
+        <button type="button" onClick={() => setActiveTab('workout')} className="min-h-11 shrink-0 whitespace-nowrap bg-lime-400 text-black font-black px-4 py-2.5 rounded-xl text-xs uppercase italic tracking-wider leading-none active:scale-95 transition-all border-none ll-glow">
           {todayWorkout ? '開く' : '記録開始'}
         </button>
       </div>

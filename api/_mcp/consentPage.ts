@@ -58,13 +58,18 @@ export function renderConsentPage(params: ConsentPageParams): string {
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="robots" content="noindex">
 <title>Lift &amp; Lean と ChatGPT の連携</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin:0; min-height:100dvh; display:flex; align-items:center; justify-content:center;
-    background:#000; color:#e4e4e7; font-family:system-ui,-apple-system,'Hiragino Sans',sans-serif; padding:24px; }
+  :root { color-scheme: dark; background:#000; }
+  body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); background:#000; pointer-events:none; z-index:1; }
+  body { box-sizing:border-box; margin:0; min-height:100dvh; display:flex; align-items:center; justify-content:center;
+    background:#000; color:#e4e4e7; font-family:system-ui,-apple-system,'Hiragino Sans',sans-serif; padding:24px;
+    padding-top:max(24px,env(safe-area-inset-top,0px)); padding-bottom:max(24px,env(safe-area-inset-bottom,0px)); }
   .card { width:100%; max-width:380px; background:#0f0f11; border:1px solid #27272a; border-radius:20px; padding:24px; }
   h1 { font-size:15px; margin:0 0 4px; color:#a3e635; letter-spacing:.04em; }
   .lead { font-size:12px; color:#a1a1aa; line-height:1.7; margin:0 0 18px; }

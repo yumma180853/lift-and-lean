@@ -6,12 +6,10 @@
     <meta name="theme-color" content="#000000">
     <meta name="color-scheme" content="dark">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <style>html, body, #root { margin: 0; min-height: 100%; background: #000; color-scheme: dark; }
-      html { --ll-status-height: 0px; }
-      @media (max-width: 767px), (display-mode: standalone) {
-        html { --ll-status-height: max(12px, env(safe-area-inset-top, 0px)); }
-        .status-bar-edge { position: fixed; inset: 0 0 auto; height: var(--ll-status-height); background: #000; pointer-events: none; z-index: 2147483647; }
-      }
+      html { --ll-status-height: env(safe-area-inset-top, 0px); }
+      .status-bar-edge { position: fixed; inset: 0 0 auto; height: var(--ll-status-height); background: #000; pointer-events: none; z-index: 100; }
     </style>
     <link rel="apple-touch-icon" href="/icon.png">
 <link rel="icon" type="image/png" href="/icon.png">

@@ -23,7 +23,7 @@ export interface SectionWorkoutProps {
   deleteExercise: (workoutId: string, exerciseId: string) => void;
   deleteSet: (workoutId: string, exerciseId: string, setId: string) => void;
   updateSet: (workoutId: string, exerciseId: string, setId: string, weight: number, reps: number) => void;
-  setActiveTab: (tab: any) => void;
+  onBack: () => void;
   currentWeight: number | null;
 }
 
@@ -150,7 +150,7 @@ function ExerciseCard({ exercise, workoutId, previousSet, addSet, deleteExercise
   );
 }
 
-export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise, addSet, deleteExercise, deleteSet, updateSet, setActiveTab, currentWeight }: SectionWorkoutProps) {
+export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise, addSet, deleteExercise, deleteSet, updateSet, onBack, currentWeight }: SectionWorkoutProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [tempExercise, setTempExercise] = useState('');
   const [selCat, setSelCat] = useState('胸');
@@ -172,12 +172,12 @@ export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise
   }
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className={personalEdition ? 'space-y-6 pb-[calc(9rem+env(safe-area-inset-bottom))]' : 'space-y-6 pb-24'}>
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setActiveTab('dashboard')} className="p-1.5 hover:bg-zinc-900 rounded-lg text-zinc-400 hover:text-white transition-colors flex items-center gap-1 text-xs font-bold" >
-            <ArrowLeft size={16} /> {personalEdition ? '履歴・日付' : '戻る'}
-          </button>
+          {!personalEdition && <button type="button" onClick={onBack} className="p-1.5 hover:bg-zinc-900 rounded-lg text-zinc-400 hover:text-white transition-colors flex items-center gap-1 text-xs font-bold" >
+            <ArrowLeft size={16} /> 戻る
+          </button>}
           <h2 className="text-xl font-bold text-white">{personalEdition ? '筋トレ記録' : 'TRAINING LOG'}</h2>
         </div>
         {!currentWorkout && (

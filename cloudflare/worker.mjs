@@ -1,4 +1,4 @@
-import { personalChatGPTUrl } from '../src/personalChatGPT';
+import { personalChatGPTChatUrl, personalChatGPTLaunchPath as openChatGPTPath, personalChatGPTUrl } from '../src/personalChatGPT';
 import { createHash } from 'node:crypto';
 import { env } from 'cloudflare:workers';
 import { handleAsNodeRequest } from 'cloudflare:node';
@@ -95,28 +95,30 @@ function page(content, status = 200, pairing = false) {
   const headers = new Headers(bodyParserHeaders);
   if (pairing) headers.set('Content-Security-Policy', bodyParserHeaders['Content-Security-Policy'] + "; script-src 'sha256-" + pairingScriptHash + "'");
 
-  return new Response(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><title>Lift &amp; Lean</title><style>.edge{position:fixed;inset:0 0 auto;height:max(12px,env(safe-area-inset-top,0px));background:#000;pointer-events:none;z-index:1}:root{color-scheme:dark;background:#000;color:#eee;font:16px system-ui}main{max-width:28rem;margin:auto;padding:max(3rem,env(safe-area-inset-top)) 1rem}input,button{box-sizing:border-box;display:block;padding:12px;width:100%;margin:.7rem 0;font:inherit}button{background:#a3e635;border:0;border-radius:.6rem;color:#111}a{color:#a3e635}code{overflow-wrap:anywhere;user-select:all}</style><div class="edge" aria-hidden="true"></div><main>${content}</main>${pairing ? '<script>' + readPairingFragment + '</script>' : ''}</html>`,{status,headers});
+  return new Response(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><title>Lift &amp; Lean</title><style>.edge{position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#000;pointer-events:none;z-index:1}:root{color-scheme:dark;background:#000;color:#eee;font:16px system-ui}main{max-width:28rem;margin:auto;padding:max(3rem,env(safe-area-inset-top)) 1rem}input,button{box-sizing:border-box;display:block;padding:12px;width:100%;margin:.7rem 0;font:inherit}button{background:#a3e635;border:0;border-radius:.6rem;color:#111}a{color:#a3e635}code{overflow-wrap:anywhere;user-select:all}</style><div class="edge" aria-hidden="true"></div><main>${content}</main>${pairing ? '<script>' + readPairingFragment + '</script>' : ''}</html>`,{status,headers});
 }
-function loginPage(message = '') {
-  return page('<h1>Lift &amp; Lean</h1><p id="pair-help">この端末を自分の記録につなぐには、Macで発行した端末用コードを入力します。</p>' + message + '<form method="post" action="/personal/link"><label>端末用コード<input type="password" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" required></label><button>この端末を接続</button></form>',message ? 401 : 200,true);
+function loginPage(message = '', continueToChatGPT = false) {
+  const linkAction = continueToChatGPT ? '/personal/link?next=chatgpt' : '/personal/link';
+  return page('<h1>Lift &amp; Lean</h1><p id="pair-help">この端末を自分の記録につなぐには、Macで発行した端末用コードを入力します。</p>' + message + '<form method="post" action="'+linkAction+'"><label>端末用コード<input type="password" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" required></label><button>この端末を接続</button></form>',message ? 401 : 200,true);
 }
 const mcpPath = /^\/(?:api\/mcp|\.well-known\/oauth-[^?]*|oauth\/[^?]*|authorize|token|register|revoke)\/?$/;
 const aiPaths = new Set(['/api/estimate-meal','/api/analyze-meal','/api/chat-trainer','/api/suggest-goals']);
 
 export default {
   async fetch(request) {
-    const {pathname,origin} = new URL(request.url);
+    const {pathname,origin,searchParams} = new URL(request.url);
     const mutation = !['GET','HEAD','OPTIONS'].includes(request.method);
     if (!mcpPath.test(pathname) && mutation && request.headers.get('Origin') !== origin) return new Response('送信元を確認してください。',{status:403});
     try {
-      if (pathname === '/personal/link' && request.method === 'GET') return loginPage();
+      if (pathname === '/personal/link' && request.method === 'GET') return loginPage('',searchParams.get('next') === 'chatgpt');
       if (pathname === '/personal/link' && request.method === 'POST') {
         const code = (await request.formData()).get('code');
+        const continueToChatGPT = searchParams.get('next') === 'chatgpt';
         try {
           const {sessionSecret} = await account.link(code,'browser');
-          return new Response(null,{status:303,headers:{Location:'/', 'Set-Cookie':secureCookie(sessionSecret,account.sessionSeconds), 'Cache-Control':'no-store'}});
+          return new Response(null,{status:303,headers:{Location:continueToChatGPT ? openChatGPTPath : '/', 'Set-Cookie':secureCookie(sessionSecret,account.sessionSeconds), 'Cache-Control':'no-store'}});
         } catch (error) {
-          if (error instanceof AuthError) return loginPage('<p>コードに誤りがあるか、有効期限が切れました。</p>');
+          if (error instanceof AuthError) return loginPage('<p>コードに誤りがあるか、有効期限が切れました。</p>',continueToChatGPT);
           throw error;
         }
       }
@@ -128,7 +130,16 @@ export default {
       try { await account.resolveUser(cookieValue(request.headers.get('Cookie') ?? '')); }
       catch (error) {
         if (!(error instanceof AuthError)) throw error;
-        return pathname.startsWith('/api/') ? Response.json({error:'端末の接続が必要です。'},{status:401}) : loginPage();
+        return pathname.startsWith('/api/') ? Response.json({error:'端末の接続が必要です。'},{status:401}) : loginPage('',pathname === openChatGPTPath);
+      }
+      if (pathname === openChatGPTPath && ['GET','HEAD'].includes(request.method)) {
+        const connected = await account.hasActiveChatGPTGrant();
+        const url = connected ? personalChatGPTChatUrl : personalChatGPTUrl;
+        const headers = {'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',Vary:'Cookie, Accept'};
+        if (request.method === 'GET' && request.headers.get('Accept') === 'application/json') {
+          return Response.json({url},{headers});
+        }
+        return new Response(null,{status:302,headers:{...headers,Location:url}});
       }
       if (pathname === '/personal/chatgpt-code' && request.method === 'POST') {
         const code = await account.newChatGPTCode();

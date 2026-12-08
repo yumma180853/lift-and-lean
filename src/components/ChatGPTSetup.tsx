@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowUpRight, MessageCircle } from 'lucide-react';
 
 import { personalChatGPTUrl } from '../personalChatGPT';
+import { useChatGPTLaunch } from '../useChatGPTLaunch';
 
 export function ChatGPTSetup() {
+  const chatGPTHref = useChatGPTLaunch();
   const [notice, setNotice] = useState('');
   const examples = personalEdition ? [
     ['記録', '今日のベンチプレスは60kgを8回、3セット。記録して'],
@@ -28,11 +30,11 @@ export function ChatGPTSetup() {
   return (
     <main className="min-h-dvh bg-zinc-950 px-5 py-8 text-zinc-100" style={{ paddingTop: 'max(2rem, calc(var(--ll-status-height) + 0.75rem))' }}>
       <div className="mx-auto max-w-lg space-y-6 pb-10">
-        <a href="/" className="inline-flex items-center gap-2 text-sm text-zinc-400"><ArrowLeft size={16} /> ホーム</a>
+        <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-zinc-400"><ArrowLeft size={16} /> ホーム</a>
         <header className="space-y-3">
           <h1 className="flex items-center gap-2 text-2xl font-black"><MessageCircle className="text-lime-400" />ChatGPTで記録・分析</h1>
           <p className="text-sm leading-6 text-zinc-300">ChatGPTで「Lift &amp; Lean」を選ぶと、{personalEdition ? '筋トレの種目・重量・回数を記録したり、前回のセットを確認したりできます。' : '食事・体重・筋トレを会話から記録できます。'}</p>
-          <a href={personalChatGPTUrl} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime-400 font-bold text-zinc-950">ChatGPTでLift &amp; Leanを開く <ArrowUpRight size={17} /></a>
+          <a href={chatGPTHref} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime-400 font-bold text-zinc-950">ChatGPTでLift &amp; Leanを開く <ArrowUpRight size={17} /></a>
         </header>
         {personalEdition && <form method="post" action="/personal/chatgpt-code"><button className="ll-card w-full p-3 text-lime-400">接続コードを表示</button></form>}
         <section className="ll-card space-y-3 p-4">
@@ -47,6 +49,7 @@ export function ChatGPTSetup() {
         </section>
         <details className="ll-card p-4 text-sm">
           <summary className="cursor-pointer font-bold">初回の接続・記録が見えないとき</summary>
+          {personalEdition && <a className="inline-flex min-h-11 items-center text-lime-400 underline" href={personalChatGPTUrl}>プラグインの接続画面を開く</a>}
           <ol className="mt-3 list-decimal space-y-2 pl-5 leading-6 text-zinc-300">
             <li>{personalEdition ? 'このページで接続コードを発行してコピーします。' : 'アプリの「設定 → クラウド同期」でログインし、メールアドレスを確認します。'}</li>
             <li>上のボタンから「接続」を選び、{personalEdition ? '接続コードを入力して連携を許可します。' : '同じLift & Leanアカウントで読み取りと記録を許可します。'}</li>
