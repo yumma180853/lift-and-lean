@@ -7,6 +7,9 @@
  * このファイルは localStorage を読むだけで、書き込み・削除は一切しない。
  */
 
+import { LOCAL_KEYS } from '../data/localStore';
+import type { AppData } from '../data/types';
+
 export const BACKUP_VERSION = 1;
 
 /** バックアップに含める localStorage キー。キーを増やしたらここにも足す */
@@ -156,9 +159,16 @@ export function serializeBackup(backup: BackupFile): string {
  * バックアップJSONをダウンロードする（ブラウザ専用）。
  * 成功したらサマリを返す。
  */
-export function downloadBackup(): BackupSummary {
+export function downloadBackup(snapshot?: AppData): BackupSummary {
   const now = new Date();
-  const backup = buildBackup(defaultRead, now);
+  const backup = snapshot
+    ? buildBackup(key => key === 'reminders_enabled' ? defaultRead(key) : null, now)
+    : buildBackup(defaultRead, now);
+  if (snapshot) {
+    for (const key of Object.keys(LOCAL_KEYS) as Array<keyof typeof LOCAL_KEYS>) {
+      backup.data[LOCAL_KEYS[key]] = snapshot[key];
+    }
+  }
   const blob = new Blob([serializeBackup(backup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   try {

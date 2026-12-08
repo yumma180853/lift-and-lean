@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Activity, Utensils, BarChart3, Settings, Dumbbell, Sparkles, Trash2, Mic, MessageCircle } from 'lucide-react';
+import { Activity, Utensils, BarChart3, Settings, Dumbbell, Sparkles, Trash2, Mic } from 'lucide-react';
 import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'motion/react';
 import { Meal, ChatMessage, Tab, StreakData } from './types';
@@ -13,6 +13,8 @@ import { SyncStatus } from './components/SyncStatus';
 import { VoiceCommand } from './components/VoiceCommand';
 import { useAppData } from './data/useAppData';
 import { personalEdition } from './personalEdition';
+import { personalChatGPTUrl } from './personalChatGPT';
+import { workoutStreak } from './utils/workoutStreak';
 
 const safeUUID = () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
 
@@ -94,7 +96,7 @@ function urlBase64ToUint8Array(base64String: string) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>(personalEdition ? 'workout' : 'dashboard');
+  const [tab, setTab] = useState<Tab>('dashboard');
   const [dietEditOpen, setDietEditOpen] = useState(false);
   // 話して記録する入口。どの画面からでも1タップで開ける
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -125,12 +127,11 @@ export default function App() {
   // 端末に紐づくものだけ（通知設定・AIチャット）はこれまでどおりこの端末に置く。
   // 記録データの保存先は useAppData が決める
   useEffect(() => {
-    if (personalEdition) return;
     try {
       const r = localStorage.getItem('reminders_enabled');
       const c = localStorage.getItem('chat_messages');
       if (r) setRemind(JSON.parse(r));
-      if (c) setChats(JSON.parse(c));
+      if (!personalEdition && c) setChats(JSON.parse(c));
     } catch (e) { console.error(e); }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(e => console.error(e));
@@ -138,9 +139,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (personalEdition) return;
     try {
       localStorage.setItem('reminders_enabled', JSON.stringify(remind));
+      if (personalEdition) return;
       // チャット画像（Base64）はlocalStorage容量を圧迫するため保存しない
       const chatsForStorage = chats.map(({ images: _images, ...rest }) => rest);
       localStorage.setItem('chat_messages', JSON.stringify(chatsForStorage));
@@ -250,8 +251,8 @@ export default function App() {
   const dietMeals = useMemo(() => meals.filter(m => (m.date || today) === dietDate), [meals, today, dietDate]);
 
   const streakData = useMemo(
-    () => computeStreak(meals, today, freezeUsedDates, longestStreak),
-    [meals, today, freezeUsedDates, longestStreak]
+    () => personalEdition ? workoutStreak(workouts, today) : computeStreak(meals, today, freezeUsedDates, longestStreak),
+    [workouts, meals, today, freezeUsedDates, longestStreak]
   );
   useEffect(() => {
     if (personalEdition || store.state !== 'ready') return;
@@ -273,6 +274,10 @@ export default function App() {
   const openWorkoutDay = (date: string) => {
     setDraftWorkoutDates(p => p.includes(date) ? p : [...p, date]);
     setSelDate(date);
+  };
+  const navigate = (nextTab: Tab) => {
+    if (personalEdition && nextTab === 'workout') openWorkoutDay(today);
+    setTab(nextTab);
   };
   const addWeight = (w: number) => {
     void store.actions.saveWeight(today, w);
@@ -335,19 +340,11 @@ export default function App() {
           onClearError={store.clearSaveError}
         />
 
-        {personalEdition && (
-          <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <a href="/" className="text-lg font-black italic tracking-tight text-white">LIFT &amp; LEAN</a>
-            <a href="/chatgpt" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-lime-400 px-3 text-sm font-bold text-black">
-              <MessageCircle size={17} aria-hidden="true" /> ChatGPTで記録
-            </a>
-          </header>
-        )}
         <main className="flex-1">
           <AnimatePresence mode="wait">
             <motion.div key={tab} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.2 }} >
               {/* 💡 改善：SectionDashboard に workouts と meals を丸ごと引き渡し、タイムラグ計算を可能にする！ */}
-              {!personalEdition && tab === 'dashboard' && <SectionDashboard todayStats={tStats} goals={goals} weightHistory={weights} today={today} todayWorkout={tWorkout} todayMeals={tMeals} currentWeight={cWeight} addWeight={addWeight} setActiveTab={setTab} openWeightModal={() => setOpenW(true)} workouts={workouts} meals={meals} streakData={streakData} />}
+              {tab === 'dashboard' && <SectionDashboard todayStats={tStats} goals={goals} weightHistory={weights} today={today} todayWorkout={tWorkout} todayMeals={tMeals} currentWeight={cWeight} addWeight={addWeight} setActiveTab={navigate} openWeightModal={() => setOpenW(true)} workouts={workouts} meals={meals} streakData={streakData} />}
               {tab === 'workout' && (selDate === null ? (
                 <div className="space-y-4 pb-24">
                   <div className="flex items-center gap-2 text-lime-400 font-black italic text-xl uppercase tracking-wider mb-2"><Dumbbell size={24} /> <span>{personalEdition ? '筋トレ履歴' : 'TRAINING LOGS'}</span></div>
@@ -406,13 +403,18 @@ export default function App() {
                 </div>
               ))}
               {!personalEdition && tab === 'diet' && <SectionDiet dayMeals={dietMeals} allMeals={meals} selectedDate={dietDate} today={today} onSelectDate={setDietDate} addMeal={(m) => { void store.actions.addMeal(dietDate, m); }} updateMeal={(id, patch) => { void store.actions.updateMeal(id, patch); }} deleteMeal={(id) => { void store.actions.deleteMeal(id); }} goals={goals} onEditingChange={setDietEditOpen} />}
-              {!personalEdition && tab === 'analysis' && <SectionAnalysis weightHistory={weights} meals={meals} workouts={workouts} addWeight={addWeight} today={today} openWeightModal={() => setOpenW(true)} goals={goals} />}
+              {tab === 'analysis' && <SectionAnalysis weightHistory={weights} meals={meals} workouts={workouts} addWeight={addWeight} today={today} openWeightModal={() => setOpenW(true)} goals={goals} />}
               {!personalEdition && tab === 'aitrainer' && <SectionAITrainer chatMessages={chats} setChatMessages={setChats} currentWeight={cWeight} goals={goals} today={today} todayWorkout={tWorkout} setActiveTab={setTab} isSending={sending} handleSendMessage={handleSendMessage} handleCancelMessage={() => abortRef.current?.abort()} />}
-              {!personalEdition && tab === 'settings' && <SectionSettings goals={goals} setGoals={(g) => { void store.actions.saveGoals(g); }} remind={remind} toggleNotification={toggleNotify} account={store.account} dataMode={store.mode} onAccountChanged={store.refreshAccount} />}
+              {tab === 'settings' && <SectionSettings data={store.data} goals={goals} setGoals={(g) => { void store.actions.saveGoals(g); }} remind={remind} toggleNotification={toggleNotify} account={store.account} dataMode={store.mode} onAccountChanged={store.refreshAccount} />}
             </motion.div>
           </AnimatePresence>
         </main>
         {/* 話して記録：どの画面からでも1タップ */}
+        {personalEdition && (
+          <a href={personalChatGPTUrl} aria-label="ChatGPTを開いて話して記録" className="fixed z-[58] right-5 bottom-24 w-14 h-14 rounded-full bg-lime-400 text-black flex items-center justify-center shadow-[0_6px_24px_rgba(163,230,53,0.35)] active:scale-95 transition-all">
+            <Mic size={24} />
+          </a>
+        )}
         {!personalEdition && !dietEditOpen && !voiceOpen && (
           <button
             type="button"
@@ -424,17 +426,19 @@ export default function App() {
           </button>
         )}
 
-        {!personalEdition && <nav className={`fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-zinc-950/90 backdrop-blur-xl border-t border-zinc-800 px-3 py-2 flex items-center justify-between z-50 ${dietEditOpen ? 'hidden' : ''}`} style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+        <nav aria-label="メインメニュー" className={`fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-zinc-950/90 backdrop-blur-xl border-t border-zinc-800 px-3 py-2 flex items-center justify-between z-50 ${dietEditOpen ? 'hidden' : ''}`} style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
           {([
             { id: 'dashboard',  Icon: Activity,  label: 'ホーム' },
             { id: 'workout',    Icon: Dumbbell,  label: 'トレーニング' },
             { id: 'diet',       Icon: Utensils,  label: '食事' },
             { id: 'analysis',   Icon: BarChart3, label: '分析' },
             { id: 'settings',   Icon: Settings,  label: '設定' },
-          ] as const).map(({ id, Icon, label }) => (
+          ] as const).filter(({ id }) => !personalEdition || id !== 'diet').map(({ id, Icon, label }) => (
             <button
               key={id}
-              onClick={() => setTab(id)}
+              type="button"
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => navigate(id)}
               className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition-all active:scale-95 ${
                 tab === id
                   ? 'text-lime-400 bg-lime-400/10 border border-lime-400/20'
@@ -445,7 +449,7 @@ export default function App() {
               <span className="text-[9px] font-bold">{label}</span>
             </button>
           ))}
-        </nav>}
+        </nav>
       </div>
       {!personalEdition && <VoiceCommand
         open={voiceOpen}
@@ -456,7 +460,7 @@ export default function App() {
       />}
 
       <AnimatePresence>
-        {!personalEdition && openW && (
+        {openW && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div onClick={() => setOpenW(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
             <motion.div initial={{ scale: 0.95, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0, y: 20 }} className="relative w-full max-w-sm bg-zinc-950 border border-zinc-900 rounded-3xl p-6 z-10" >

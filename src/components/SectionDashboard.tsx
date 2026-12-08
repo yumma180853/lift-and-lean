@@ -11,6 +11,7 @@ import {
   Activity 
 } from 'lucide-react';
 import { personalChatGPTUrl } from '../personalChatGPT';
+import { personalEdition } from '../personalEdition';
 import { Workout, Meal, UserGoals, WeightRecord, StreakData } from '../types';
 
 type PFCStatus =
@@ -132,6 +133,21 @@ export function SectionDashboard({
       });
     }
 
+    const categories = ['胸', '背中', '肩', '腕', '脚'];
+    if (personalEdition) {
+      return categories.map(name => {
+        const today = trainedTodayCategories.has(name);
+        const yesterday = trainedYesterdayCategories.has(name);
+        return {
+          name,
+          isTrained: today || yesterday,
+          statusText: today ? '今日記録' : yesterday ? '昨日記録' : '—',
+          statusColor: today ? 'lime' : yesterday ? 'emerald' : 'zinc',
+          progress: today || yesterday ? 100 : 0,
+        };
+      });
+    }
+
     const yesterdayMeals = meals.filter(m => m.date === yesterdayStr);
     const yesterdayProtein = yesterdayMeals.reduce((sum, m) => sum + (m.protein || 0), 0);
     const isYesterdayProteinFull = yesterdayProtein >= goals.protein;
@@ -141,8 +157,6 @@ export function SectionDashboard({
     // 💡 UX改善：摂り始めたことを認める閾値（30%）
     const isProteinStarted = pRatioToday >= 0.3; 
 
-    const categories = ['胸', '背中', '肩', '腕', '脚'];
-    
     return categories.map(cat => {
       const isTrainedToday = trainedTodayCategories.has(cat);
       const isTrainedYesterday = trainedYesterdayCategories.has(cat);
@@ -250,7 +264,7 @@ export function SectionDashboard({
       </div>
 
       {/* 1️⃣ TODAY'S ENERGY ACCUMULATOR */}
-      <div className="ll-card-hero p-5 space-y-4">
+      {!personalEdition && <div className="ll-card-hero p-5 space-y-4">
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-2">
             <div className="p-1.5 bg-indigo-400/15 rounded-lg text-indigo-400"><Utensils size={17} /></div>
@@ -312,7 +326,7 @@ export function SectionDashboard({
             <p className="text-xs text-zinc-400 leading-relaxed">{pfcFeedback}</p>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* 2️⃣ WORKOUT QUICK SUMMARY */}
       <div className="ll-card p-4 flex items-center gap-3">

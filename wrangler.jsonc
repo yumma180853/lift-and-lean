@@ -6,5 +6,5 @@
   "assets": { "directory": "./dist-personal", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
   "d1_databases": [{ "binding": "DB", "database_name": "lift-and-lean-personal", "database_id": "d6915aa7-7504-4cff-84d9-295d2513d5e8", "migrations_dir": "cloudflare/migrations" }],
   "vars": { "APP_PUBLIC_URL": "https://lift-and-lean.vercel.app" },
-  "triggers": { "crons": ["17 19 * * *"] }
+  "triggers": { "crons": ["0 22 * * *", "17 19 * * *"] }
 }

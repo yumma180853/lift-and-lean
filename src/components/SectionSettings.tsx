@@ -2,12 +2,14 @@ import { personalEdition } from '../personalEdition';
 import React, { useState } from 'react';
 import { Settings, Bell, BellOff, Sparkles, X, RefreshCw, Download, MessageCircle, ChevronRight } from 'lucide-react';
 import { UserGoals } from '../types';
+import type { AppData } from '../data/types';
 import { AI_DAILY_LIMITS, loadAiUsage, incrementAiUsage, remainingOf, AiUsage } from '../utils/aiUsage';
 import { downloadBackup } from '../utils/backup';
 import { CloudSync } from './CloudSync';
 import type { AccountInfo } from '../utils/api';
 
 interface SectionSettingsProps {
+  data: AppData;
   goals: UserGoals;
   setGoals: (goals: UserGoals) => void;
   remind: boolean;
@@ -39,7 +41,7 @@ const GOAL_OPTIONS = ['筋肉を増やしたい', '体を大きくしたい', '�
 const INTENSITY_OPTIONS = ['ゆるく', '標準', 'しっかり'];
 const STRUGGLE_OPTIONS = ['自炊が苦手', '外食が多い', '間食がやめられない', '量を食べられない'];
 
-export function SectionSettings({ goals, setGoals, remind, toggleNotification, account, dataMode, onAccountChanged }: SectionSettingsProps) {
+export function SectionSettings({ data, goals, setGoals, remind, toggleNotification, account, dataMode, onAccountChanged }: SectionSettingsProps) {
   const handleChange = (key: keyof UserGoals, value: number) => {
     setGoals({ ...goals, [key]: value });
   };
@@ -72,8 +74,9 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
     setBackupMsg(null);
     setBackupError(null);
     try {
-      const s = downloadBackup();
-      const parts = [`食事${s.meals}件`, `筋トレ${s.workouts}日`, `体重${s.weights}件`, `${s.totalSets}セット`];
+      const s = downloadBackup(dataMode === 'cloud' ? data : undefined);
+      const parts = [`筋トレ${s.workouts}日`, `体重${s.weights}件`, `${s.totalSets}セット`];
+      if (!personalEdition) parts.unshift(`食事${s.meals}件`);
       setBackupMsg(
         `保存しました（${parts.join(' / ')}）` +
         (s.unparsedKeys.length > 0 ? `※読み取れないデータ${s.unparsedKeys.length}件もそのまま含めています` : '')
@@ -192,7 +195,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
       </div>
 
       {/* AIで目標を提案 */}
-      <button
+      {!personalEdition && <button
         type="button"
         onClick={() => { resetSuggestFlow(); setIsSuggesting(true); }}
         className="ll-card p-4 w-full text-left flex items-center gap-3 active:scale-[0.99] transition-all"
@@ -204,7 +207,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
           <div className="text-[10px] text-zinc-500 mt-0.5 leading-relaxed">身長・体重・目的から、カロリーとPFCの目安を一緒に決めます</div>
         </div>
         <div className="text-lime-400 font-black shrink-0">›</div>
-      </button>
+      </button>}
 
       {/* 目標設定セクション */}
       <div className="ll-card p-5 space-y-3">
@@ -216,7 +219,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
             { key: 'fat',          label: '目標脂質',       unit: 'g',    step: '1' },
             { key: 'carbs',        label: '目標炭水化物',   unit: 'g',    step: '1' },
             { key: 'targetWeight', label: '目標体重',       unit: 'kg',   step: '0.1' },
-          ] as const).map(({ key, label, unit, step }) => (
+          ] as const).filter(({ key }) => !personalEdition || key === 'targetWeight').map(({ key, label, unit, step }) => (
             <div key={key} className="flex items-center justify-between px-4 py-3 gap-3">
               <label className="text-xs font-bold text-zinc-300 shrink-0" htmlFor={`goal-${key}`}>{label}</label>
               <div className="flex items-baseline gap-1.5 min-w-0">
@@ -225,8 +228,23 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
                   type="number"
                   step={step}
                   placeholder="0"
-                  value={goals[key] === 0 ? '' : goals[key]}
-                  onChange={(e) => handleChange(key, e.target.value === '' ? 0 : Number(e.target.value))}
+                  key={personalEdition ? goals[key] : key}
+                  {...(personalEdition ? {
+                    defaultValue: goals[key] || '',
+                    min: 20,
+                    max: 300,
+                    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+                      const input = e.currentTarget;
+                      if (input.value && input.validity.valid) {
+                        if (input.valueAsNumber !== goals[key]) handleChange(key, input.valueAsNumber);
+                      } else {
+                        input.value = String(goals[key]);
+                      }
+                    },
+                  } : {
+                    value: goals[key] === 0 ? '' : goals[key],
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => handleChange(key, e.target.value === '' ? 0 : Number(e.target.value)),
+                  })}
                   className="w-24 min-w-0 bg-transparent text-right ll-num text-base text-lime-400 outline-none border-b border-transparent focus:border-lime-400/50 transition-colors"
                 />
                 <span className="text-[10px] text-zinc-500 font-mono shrink-0">{unit}</span>
@@ -241,7 +259,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
         <div>
           <h3 className="ll-label text-zinc-500 text-xs">データのバックアップ</h3>
           <p className="text-xs text-zinc-600 mt-1 leading-relaxed">
-            {dataMode === 'cloud' ? 'この端末に同期済みの記録を書き出します。' : '記録はこの端末の中にだけ保存されています。ブラウザのデータを消すと元に戻せません。'}
+            {dataMode === 'cloud' ? 'この端末で確認できる記録を書き出します。' : '記録はこの端末の中にだけ保存されています。ブラウザのデータを消すと元に戻せません。'}
           </p>
         </div>
         <button
@@ -252,7 +270,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
           <Download size={16} className="text-lime-400 shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-xs font-black text-white">JSONファイルで保存する</div>
-            <div className="text-[10px] text-zinc-500 mt-0.5">食事・筋トレ・体重・目標をまとめて書き出します</div>
+            <div className="text-[10px] text-zinc-500 mt-0.5">{personalEdition ? '筋トレ・体重・設定を保存します' : '食事・筋トレ・体重・目標をまとめて書き出します'}</div>
           </div>
         </button>
         {backupMsg && <p className="text-[11px] text-lime-400 font-bold leading-relaxed">{backupMsg}</p>}
@@ -260,13 +278,13 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
       </div>
 
       {/* クラウド同期（移行の第2工程） */}
-      {personalEdition ? <a href="/chatgpt" className="ll-card block p-4">ChatGPTの接続設定</a> : <CloudSync account={account} dataMode={dataMode} onAccountChanged={onAccountChanged} />}
+      {!personalEdition && <CloudSync account={account} dataMode={dataMode} onAccountChanged={onAccountChanged} />}
 
       <a href="/chatgpt" className="ll-card p-5 flex items-center gap-3 hover:border-lime-400/30 transition-colors">
         <MessageCircle size={22} className="text-lime-400 shrink-0" />
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-black text-white">ChatGPTと連携</h3>
-          <p className="text-xs text-zinc-400 mt-1 leading-6">チャットで食事・体重・筋トレを記録・確認</p>
+          <p className="text-xs text-zinc-400 mt-1 leading-6">{personalEdition ? '筋トレの記録・履歴をChatGPTで確認する' : 'チャットで食事・体重・筋トレを記録・確認'}</p>
         </div>
         <ChevronRight size={18} className="text-zinc-500 shrink-0" />
       </a>
@@ -284,7 +302,7 @@ export function SectionSettings({ goals, setGoals, remind, toggleNotification, a
       </div>
 
       {/* AI目標提案ボトムシート */}
-      {isSuggesting && (
+      {!personalEdition && isSuggesting && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center" onClick={resetSuggestFlow}>
           <div className="absolute inset-0 bg-black/70" />
           <div

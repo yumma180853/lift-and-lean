@@ -121,7 +121,7 @@ function ExerciseCard({ exercise, workoutId, previousSet, addSet, deleteExercise
               <Trash2 size={13} />
             </button>
           </div>
-          {!personalEdition && exercise.sets.length > 0 && (
+          {exercise.sets.length > 0 && (
             <span className="inline-flex items-center whitespace-nowrap mt-1.5 text-[11px] bg-lime-400/10 border border-lime-400/20 text-lime-400 px-2 py-0.5 rounded-md font-mono font-bold">
               🔥 推定 {estimatedCalories}kcal
             </span>
@@ -227,7 +227,7 @@ export function SectionWorkout({ todayWorkout, workouts, addWorkout, addExercise
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-xs font-mono text-zinc-400">{totalSets} セット</div>
-                    {!personalEdition && <div className="text-xs font-mono font-bold text-lime-400 mt-0.5">🔥 消費目安 {totalKcal}kcal</div>}
+                    <div className="text-xs font-mono font-bold text-lime-400 mt-0.5">🔥 消費目安 {totalKcal}kcal</div>
                   </div>
                 </div>
               </div>

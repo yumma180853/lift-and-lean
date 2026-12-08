@@ -1,3 +1,5 @@
+import { personalEdition } from '../personalEdition';
+import { format, parseISO, subDays } from 'date-fns';
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
   TrendingUp, 
@@ -139,11 +141,8 @@ export function SectionAnalysis({
       return sorted.map(w => ( { date: w.date.substring(5).replace('-', '/' ), 体重: w.weight } ));
     }
     const count = weightPeriod === '7' ? 7 : 30;
-    const daysToInclude = Array.from({ length: count }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      return d.toISOString().split('T')[0];
-    }).reverse();
+    const end = parseISO(today);
+    const daysToInclude = Array.from({ length: count }, (_, i) => format(subDays(end, count - 1 - i), 'yyyy-MM-dd'));
 
     return daysToInclude.map(date => {
       const found = sorted.find(w => w.date === date);
@@ -196,7 +195,7 @@ export function SectionAnalysis({
     return { avgProtein: avgP, avgFat: avgF, avgCarbs: avgC, avgCalories: avgCal, pPct, fPct, cPct, pKcal, fKcal, cKcal, activeDays };
   };
 
-  const avgPfc = getAveragePFC();
+  const avgPfc = personalEdition ? null : getAveragePFC();
   const periods: { value: Period; label: string }[] = [{ value: '7', label: '7日間' }, { value: '30', label: '30日間' }, { value: 'all', label: '全期間' }];
 
   return (
@@ -367,7 +366,7 @@ export function SectionAnalysis({
       </div>
 
       {/* Calories Stacked Chart */}
-      <div className="ll-card p-5 space-y-6">
+      {avgPfc && <div className="ll-card p-5 space-y-6">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
           <div><span className="ll-label text-indigo-400">CALORIC & MACROS</span><h3 className="font-bold text-white">カロリー摂取量と内訳 (PFC)</h3></div>
           <div className="flex items-center justify-between sm:justify-end gap-3">
@@ -424,7 +423,7 @@ export function SectionAnalysis({
             </div>
           ) : (<div className="py-8 bg-zinc-950 border border-zinc-850 text-center text-xs text-zinc-600 rounded-2xl italic">食事データを記録すると、この期間の平均 PFC カロリー比率が算出されます。</div> )}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
